@@ -1,0 +1,1 @@
+{"description":"梦中江湖 - 末日生存搜打撤文字聊天室","engines":{"node":">=18"},"main":"index.js","name":"mengzhong-jianghu","scripts":{"start":"node index.js"},"version":"1.0.0"}
