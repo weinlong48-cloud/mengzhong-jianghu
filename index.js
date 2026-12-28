@@ -1,5 +1,5 @@
 'use strict';
-/* 《梦中江湖》末日生存 · 搜打撤 v2
+/* 《梦中江湖》末日生存 · 搜打撤 v3
    零依赖单文件，Node >= 18。npm start 启动，监听 PORT || 30815
    v2: 10装备部位 / 主动技能+能量+瞄准弱点 / 7种怪物+Boss阶段 / 材料货币强化洗练套装
        商店回收+拍卖行 / 7张地图 / 随机偶发事件 / 按战利品价值递增的撤离风险 */
@@ -19,13 +19,20 @@ const uid = () => crypto.randomBytes(6).toString('hex');
 
 /* ---------------- 配置 ---------------- */
 const MAPS = {
-  hospital: { id:'hospital', name:'废弃医院', diff:1, unlock:1, desc:'游荡的病患僵尸，药品多，危险低', hp:[30,60], atk:[4,9], lootBoost:0, expMul:1, types:['normal','normal','normal','fast'], mat:'herb', evac:{type:'signal', name:'点燃信号烟', extraTurns:0} },
-  school:   { id:'school', name:'荒废学校', diff:1, unlock:1, desc:'教室走廊里全是学生僵尸，布料和书包多', hp:[38,72], atk:[5,11], lootBoost:3, expMul:1.2, types:['normal','fast','fast','exploder'], mat:'cloth', evac:{type:'reach', name:'跑到操场撤离点', needStep:3} },
-  subway:   { id:'subway', name:'地铁站', diff:2, unlock:2, desc:'黑暗隧道，变异僵尸成群，装备不错', hp:[70,130], atk:[9,17], lootBoost:8, expMul:1.6, types:['normal','fast','spitter','tank'], mat:'scrap', evac:{type:'fee', name:'给隧道看守交买路费', fee:60} },
-  chemical: { id:'chemical', name:'化工厂', diff:2, unlock:3, desc:'毒雾弥漫，毒爆僵尸遍地，药材与晶核的产地', hp:[85,150], atk:[11,20], lootBoost:12, expMul:1.9, types:['poison','exploder','spitter','normal'], mat:'crystal', evac:{type:'signal', name:'拉闸放毒雾掩护撤离', extraTurns:1} },
-  port:     { id:'port', name:'废弃港口', diff:3, unlock:4, desc:'集装箱迷宫，坦克僵尸守着军火箱', hp:[120,210], atk:[14,25], lootBoost:15, expMul:2.3, types:['tank','normal','summoner','fast'], mat:'scrap', evac:{type:'fee', name:'付船老大撤离费', fee:150} },
-  base:     { id:'base', name:'军事基地', diff:3, unlock:5, desc:'重装僵尸与尸王，传说装备的埋骨地', hp:[150,280], atk:[17,30], lootBoost:18, expMul:2.6, types:['tank','spitter','summoner','normal'], mat:'crystal', evac:{type:'tribute', name:'上交一件战利品买路', tribute:true}, boss:'尸王·屠夫' },
-  lab:      { id:'lab', name:'地下实验室', diff:4, unlock:7, desc:'实验体失控，母体在最深处，极品词条的源头', hp:[220,380], atk:[24,40], lootBoost:26, expMul:3.4, types:['summoner','poison','tank','spitter','exploder'], mat:'gem', evac:{type:'tribute', name:'用一件战利品喂饱母体换路', tribute:true}, boss:'实验母体·零号' }
+
+  hospital: { id:'hospital', name:'废弃医院', diff:1, unlock:1, desc:'游荡的病患僵尸，药品多，危险低', hp:[30,60], atk:[4,9], lootBoost:0, expMul:1, types:['normal','normal','normal','fast'], mat:'herb', evac:{type:'signal', name:'点燃信号烟', extraTurns:0}, mission:{type:'item',name:'寻找重要药品箱',desc:'在医院深处找到封存的急救药品箱，带回去救人',target:1,itemName:'封存药品箱'} },
+
+  school:   { id:'school', name:'荒废学校', diff:1, unlock:1, desc:'教室走廊里全是学生僵尸，布料和书包多', hp:[38,72], atk:[5,11], lootBoost:3, expMul:1.2, types:['normal','fast','fast','exploder'], mat:'cloth', evac:{type:'reach', name:'跑到操场撤离点', needStep:3}, mission:{type:'rescue',name:'营救被困学生',desc:'教学楼里还有幸存者呼救，找到他并完成营救对话',target:1} },
+
+  subway:   { id:'subway', name:'地铁站', diff:2, unlock:2, desc:'黑暗隧道，变异僵尸成群，装备不错', hp:[70,130], atk:[9,17], lootBoost:8, expMul:1.6, types:['normal','fast','spitter','tank'], mat:'scrap', evac:{type:'fee', name:'给隧道看守交买路费', fee:60}, mission:{type:'item',name:'回收列车黑匣子',desc:'找到事故列车的黑匣子，里面有撤离路线数据',target:1,itemName:'列车黑匣子'} },
+
+  chemical: { id:'chemical', name:'化工厂', diff:2, unlock:3, desc:'毒雾弥漫，毒爆僵尸遍地，药材与晶核的产地', hp:[85,150], atk:[11,20], lootBoost:12, expMul:1.9, types:['poison','exploder','spitter','normal'], mat:'crystal', evac:{type:'signal', name:'拉闸放毒雾掩护撤离', extraTurns:1}, mission:{type:'collect',name:'采集变异样本',desc:'收集2份变异晶核样本交给研究所',target:2,material:'crystal'} },
+
+  port:     { id:'port', name:'废弃港口', diff:3, unlock:4, desc:'集装箱迷宫，坦克僵尸守着军火箱', hp:[120,210], atk:[14,25], lootBoost:15, expMul:2.3, types:['tank','normal','summoner','fast'], mat:'scrap', evac:{type:'fee', name:'付船老大撤离费', fee:150}, mission:{type:'rescue',name:'营救受伤船员',desc:'集装箱区有船员被困，找到他并完成营救对话',target:1} },
+
+  base:     { id:'base', name:'军事基地', diff:3, unlock:5, desc:'重装僵尸与尸王，传说装备的埋骨地', hp:[150,280], atk:[17,30], lootBoost:18, expMul:2.6, types:['tank','spitter','summoner','normal'], mat:'crystal', evac:{type:'tribute', name:'上交一件战利品买路', tribute:true}, boss:'尸王·屠夫', mission:{type:'item',name:'夺取军事情报',desc:'找到基地指挥部的加密情报文件',target:1,itemName:'加密情报文件'} },
+
+  lab:      { id:'lab', name:'地下实验室', diff:4, unlock:7, desc:'实验体失控，母体在最深处，极品词条的源头', hp:[220,380], atk:[24,40], lootBoost:26, expMul:3.4, types:['summoner','poison','tank','spitter','exploder'], mat:'gem', evac:{type:'tribute', name:'用一件战利品喂饱母体换路', tribute:true}, boss:'实验母体·零号', mission:{type:'item',name:'夺取实验样本',desc:'从实验室深处带出母体实验样本',target:1,itemName:'母体实验样本'} }
 };
 const MONSTER_TYPES = {
   normal:   { name:'普通僵尸', hpMul:1, atkMul:1, desc:'没什么花样' },
@@ -95,6 +102,36 @@ const ACTIVE_SKILLS = [
   {id:'shock',name:'震荡波',cost:60,cd:4,desc:'140%伤害，破甲3回合，40%击晕'}
 ];
 
+const ROLES = {
+  assault:{id:'assault',name:'突击手',icon:'🔫',desc:'攻击+15%，暴击+5%',passive:'火力压制：普攻连击伤害更高',
+    skill:{id:'burst',name:'火力全开',cost:40,cd:3,desc:'220%伤害，必定暴击'}},
+  medic:{id:'medic',name:'医疗兵',icon:'⛑️',desc:'药品治疗+60%，感染增长减半',passive:'战地医疗：用药更强，撤离时同伴更安全',
+    skill:{id:'heal',name:'战地治疗',cost:40,cd:3,desc:'恢复35%生命，清除中毒，感染-30'}},
+  scout:{id:'scout',name:'侦察兵',icon:'🔭',desc:'闪避+10%，幸运+8，警戒增长-30%',passive:'潜行：更不容易惊动尸群',
+    skill:{id:'smoke',name:'烟雾弹',cost:35,cd:3,desc:'烟雾掩护：敌人眩晕1回合，你恢复体力'}},
+  tank:{id:'tank',name:'重装坦克',icon:'🛡️',desc:'防御+25%，生命+80',passive:'铁壁身躯：替同伴扛伤害，撤离更稳',
+    skill:{id:'shieldwall',name:'盾墙冲撞',cost:40,cd:3,desc:'130%伤害+击晕，恢复15%生命'}},
+  engineer:{id:'engineer',name:'工程师',icon:'🔧',desc:'材料掉落+50%，强化费用-30%',passive:'巧手：拆解与强化更省材料',
+    skill:{id:'taser',name:'电击陷阱',cost:40,cd:3,desc:'150%伤害，破甲并50%击晕'}},
+  scavenger:{id:'scavenger',name:'拾荒者',icon:'🎒',desc:'幸运+12，负重+15kg，售价+15%',passive:'废土直觉：搜刮更容易出好东西',
+    skill:{id:'distract',name:'声东击西',cost:35,cd:3,desc:'90%伤害并偷取废土币，敌人眩晕'}}
+};
+const TITLES = [
+  {name:'拾荒新手',icon:'🌱',score:0},{name:'废土拾荒者',icon:'🎒',score:120},
+  {name:'尸群穿行者',icon:'🧟',score:320},{name:'撤离老手',icon:'🚁',score:600},
+  {name:'废土行者',icon:'🌵',score:1000},{name:'尸潮克星',icon:'⚔️',score:1600},
+  {name:'末日猎手',icon:'🏹',score:2400},{name:'废土传说',icon:'👑',score:3500},
+  {name:'梦中江湖·末日传说',icon:'🌟',score:5000}
+];
+function gearScore(p){let sc=0;for(const k of SLOT_KEYS){const it=p.equipment[k];if(it)sc+=Math.max(0,itemScore(it))+(it.enhance||0)*15;}return Math.round(sc);}
+function titleOf(p){
+  const gs=gearScore(p);
+  const score=gs+(p.evacuations||0)*40+(p.rescues||0)*25+(p.kills||0)*1;
+  let cur=TITLES[0],next=null;
+  for(let i=0;i<TITLES.length;i++){if(score>=TITLES[i].score){cur=TITLES[i];next=TITLES[i+1]||null;}}
+  return {name:cur.name,icon:cur.icon,gearScore:gs,score,nextName:next?next.name:null,nextScore:next?next.score:null};
+}
+
 /* ---------------- 数据与迁移 ---------------- */
 let db = { players:{}, market:[] };
 try {
@@ -126,7 +163,7 @@ function migrate(p){
   p.baseAtk=p.baseAtk||12;p.baseDef=p.baseDef||3;
   p.kills=p.kills||0;p.evacuations=p.evacuations||0;p.deaths=p.deaths||0;p.raids=p.raids||0;
   p.onlineSeconds=p.onlineSeconds||0;p.insight=p.insight||0;p.insightEarned=p.insightEarned||0;
-  p.skills=p.skills||[];p.inventory=p.inventory||[];
+  p.skills=p.skills||[];p.inventory=p.inventory||[];p.role=p.role||null;p.rescues=p.rescues||0;
   p.coins=p.coins||0;
   p.materials=p.materials||{};
   for(const k of Object.keys(MATERIALS)) p.materials[k]=p.materials[k]||0;
@@ -142,7 +179,7 @@ function migrate(p){
 function newPlayer(name){
   const p={id:crypto.randomBytes(12).toString('hex'),name,level:1,exp:0,hp:100,maxHp:100,
     baseAtk:12,baseDef:3,kills:0,evacuations:0,deaths:0,raids:0,onlineSeconds:0,
-    insight:0,insightEarned:0,skills:[],inventory:[],equipment:{},coins:100,materials:{},
+    insight:0,insightEarned:0,skills:[],inventory:[],equipment:{},coins:100,materials:{},role:null,rescues:0,
     shopStock:null,createdAt:Date.now(),lastSeen:Date.now()};
   return migrate(p);
 }
@@ -177,6 +214,11 @@ function derived(p){
   if(p.skills.includes('headshot'))crit+=15;
   if(p.skills.includes('blood'))leech+=8;
   if(p.skills.includes('shadow'))dodge+=15;
+  const role=p.role;
+  if(role==='assault'){atk=Math.round(atk*1.15);crit+=5;}
+  if(role==='scout'){dodge+=10;luck+=8;}
+  if(role==='tank'){def=Math.round(def*1.25);maxHp+=80;}
+  if(role==='scavenger'){luck+=12;capacity+=15;}
   return {atk,def,maxHp,crit:clamp(crit,0,90),leech,speed,pierce:clamp(pierce,0,80),
     luck,dodge:clamp(dodge,0,60),energyRegen,capacity,sets,
     poisonImmune:(sets.bio>=2)};
@@ -204,13 +246,14 @@ function publicPlayer(p){
     kills:p.kills,evacuations:p.evacuations,deaths:p.deaths,raids:p.raids,
     onlineSeconds:p.onlineSeconds,insight:p.insight,
     skills:p.skills.map(id=>PASSIVE_SKILLS.find(s=>s.id===id)).filter(Boolean),
+    role:p.role?ROLES[p.role]:null,roles:Object.values(ROLES),title:titleOf(p),rescues:p.rescues||0,
     activeSkills:ACTIVE_SKILLS,equipment,sets:Object.keys(d.sets).map(k=>({id:k,name:SETS[k].name,count:d.sets[k],
       bonus2:SETS[k].bonus2,bonus4:SETS[k].bonus4})),
     inventory:p.inventory.slice(-80).map(publicItem),inRaid:!!raids[p.id]};
 }
 function leaderboard(){
   const all=Object.values(db.players);
-  const fmt=p=>({name:p.name,level:p.level,kills:p.kills,evacuations:p.evacuations,coins:p.coins||0});
+  const fmt=p=>({name:p.name,level:p.level,kills:p.kills,evacuations:p.evacuations,coins:p.coins||0,title:titleOf(p),role:p.role?ROLES[p.role].name:null});
   return {byKills:all.slice().sort((a,b)=>b.kills-a.kills).slice(0,10).map(fmt),
     byLevel:all.slice().sort((a,b)=>b.level-a.level||b.exp-a.exp).slice(0,10).map(fmt),
     byCoins:all.slice().sort((a,b)=>(b.coins||0)-(a.coins||0)).slice(0,10).map(fmt)};
@@ -366,6 +409,7 @@ function dropMaterials(r,logs,elite){
   const keys=Object.keys(MATERIALS);
   const main=r.map.mat;
   if(chance(elite?1:0.55))addRunMaterial(r,main,rnd(1,elite?4:2),logs);
+  if(r.role==='engineer'&&chance(0.5))addRunMaterial(r,main,1,logs);
   if(chance(0.3))addRunMaterial(r,pick(keys.slice(0,3)),rnd(1,3),logs);
   if(elite&&chance(0.5))addRunMaterial(r,chance(0.5)?'crystal':'gem',1,logs);
 }
@@ -437,6 +481,116 @@ function spawnZombie(r,forceType,elite){
     weakness:pick(['head','legs','core']),boss:!!boss,elite:!!elite,
     phase:1,turns:0,adds:0,charging:false,stun:0,bleed:0,armorBreak:0};
 }
+
+/* ---------------- v3: 定位/任务/救人/提醒 ---------------- */
+const NPCS={hospital:{name:'护士小林',job:'医院护士'},school:{name:'学生阿哲',job:'被困学生'},
+ subway:{name:'列车员老周',job:'地铁列车员'},chemical:{name:'研究员沈博士',job:'化工研究员'},
+ port:{name:'船员大刘',job:'受伤船员'},base:{name:'通讯兵小赵',job:'基地通讯兵'},
+ lab:{name:'实验员小陈',job:'实验室助理'}};
+function medCount(p,r){let n=p.inventory.filter(i=>i.type==='med').length;
+  if(r)n+=r.loot.filter(i=>i.type==='med').length;return n;}
+function warningsFor(p,r){
+  const w=[];if(!r)return w;
+  const hpPct=r.maxHp?r.hp/r.maxHp:1;
+  if(hpPct<0.3)w.push({type:'lowHp',text:'⚠️ 血量危险（'+Math.max(0,Math.round(r.hp))+'/'+r.maxHp+'）！立刻用药品，别硬撑！'});
+  else if(hpPct<0.5)w.push({type:'midHp',text:'🩹 血量过半了，注意及时用药。'});
+  const mc=medCount(p,r);
+  if(mc<2)w.push({type:'lowMed',text:'💊 药品不足：只剩 '+mc+' 个药品（少于2个）！搜刮宝箱、找神秘商人或撤离回商店补给。'});
+  if(r.hunger<25)w.push({type:'hunger',text:'🍞 饥饿严重，吃点东西恢复状态。'});
+  if(r.thirst<25)w.push({type:'thirst',text:'💧 口渴严重，喝水恢复状态。'});
+  if(r.infection>=50)w.push({type:'infection',text:'🦠 感染严重（'+Math.round(r.infection)+'%），用抗生素/解毒剂压制！'});
+  return w;
+}
+function missionView(r){return r.mission?Object.assign({},r.mission):null;}
+function checkMission(p,r,logs){
+  if(!r.mission||r.mission.done)return;
+  const m=r.mission;
+  if(m.type==='collect'){
+    m.progress=Math.min(m.target,r.lootMaterials[m.material]||0);
+    if(m.progress>=m.target){m.done=true;logs.push('✅ 撤离任务完成【'+m.name+'】！样本已收集齐，可以呼叫直升机撤离了。');}
+  }else if(m.type==='rescue'){
+    if(r.companion||r.rescuedThisRun){m.progress=1;m.done=true;
+      logs.push('✅ 撤离任务完成【'+m.name+'】！带着幸存者一起撤离！');}
+  }else if(m.type==='item'){
+    if(r.step>=5||(r.step>=3&&chance(0.65))){
+      m.progress=1;m.done=true;
+      const it={id:uid(),type:'mission',name:m.itemName,quality:'史诗',color:'#a05fd6',affixes:[],weight:2,
+        label:'🎯【任务物品】'+m.itemName};
+      r.loot.push(it);
+      logs.push('🎯 你在角落的封存柜里找到了【'+m.itemName+'】！撤离任务【'+m.name+'】完成——但这东西很显眼，背包价值涨了，撤离会更难。');
+    }
+  }
+}
+function startDialogue(p,r,logs){
+  const npc=NPCS[r.map.id]||NPCS.hospital;
+  r.dialogue={npc:npc.name,job:npc.job,stage:0,
+    text:'废墟后传来压抑的哭声。你拨开碎石，看见'+npc.name+'（'+npc.job+'）蜷在角落，腿上缠着渗血的布条。看见你，他眼睛一下亮了：「别开枪！我是活人！求你……别丢下我，我知道这附近哪里有物资，也知道直升机撤离点怎么走。」',
+    choices:[{id:'ask',text:'「你是谁？这里发生了什么？」'},{id:'help',text:'「别怕，我来救你。」'},{id:'rob',text:'搜走他的物资离开'}]};
+  logs.push('🆘 你遇到了幸存者【'+npc.name+'】，触发救人剧情！');
+}
+function resolveDialogue(p,choiceId){
+  const r=raids[p.id];
+  if(!r||!r.dialogue)return {error:'没有进行中的对话'};
+  if(r.enemy)return {error:'先打退僵尸再说话！'};
+  const d=r.dialogue,logs=[];
+  const endRescue=(reward)=>{
+    r.companion={name:d.npc,job:d.job};r.rescuedThisRun=true;r.dialogue=null;
+    logs.push('🤝 '+d.npc+' 跟上了你：「谢谢你……我这条命是你的了。撤离时我帮你盯着后面！」');
+    logs.push('👥 同伴加入：撤离尸潮时他会帮忙，成功撤离有额外奖励。');
+    if(reward){const it=genItem(r.map,p,{boost:15,minQuality:1});r.loot.push(it);
+      logs.push('🎁 '+d.npc+' 掏出藏着的物资：'+describeItem(it));}
+    checkMission(p,r,logs);
+    if(chance(0.65)){r.enemy=spawnZombie(r,null,chance(0.4));
+      logs.push('🧟 话音未落，尸吼炸响——'+r.enemy.name+' 循着人声扑了过来！保护好'+d.npc+'！');}
+  };
+  if(d.stage===0){
+    if(choiceId==='ask'){d.stage=1;
+      d.text=d.npc+' 抹了把脸：「尸潮来的时候我躲在这里，已经两天没吃东西了。我的同伴都……」他哽咽了一下，又强打精神，「你带我走，我把藏物资的地方告诉你，直升机来的时候我还能帮你守撤离点。求你了。」';
+      d.choices=[{id:'escort',text:'「跟紧我，咱们一起撤出去。」'},{id:'give',text:'给他药品/食物，先处理伤口'},{id:'leave',text:'「对不起，我带不了你。」'}];
+      logs.push('💬 你听完了'+d.npc+'的遭遇。');
+    }else if(choiceId==='help'){d.stage=1;
+      d.text=d.npc+' 眼泪一下涌出来：「真的吗？谢谢……谢谢你！我腿受伤了走不快，但我能帮你看路、守撤离点。我的物资藏在附近，都给你！」';
+      d.choices=[{id:'give',text:'给他药品/食物处理伤口，再一起走'},{id:'escort',text:'扶起他，立刻出发'},{id:'leave',text:'改主意，离开'}];
+      logs.push('💬 你安抚了'+d.npc+'。');
+    }else if(choiceId==='rob'){
+      r.dialogue=null;r.lootCoins+=rnd(40,100);r.infection=clamp(r.infection+5,0,100);
+      logs.push('你搜走'+d.npc+'的物资转身离开，身后的哭喊声渐渐远了。废土不相信眼泪，但你心里有点堵。');
+      if(r.mission&&r.mission.type==='rescue'&&!r.mission.done)
+        logs.push('⚠️ 撤离任务【'+r.mission.name+'】还没完成——他还活着，继续探索还能回去救他。');
+    }else return {error:'未知对话选项'};
+  }else{
+    if(choiceId==='escort'){logs.push('你把'+d.npc+'扶起来，他咬着牙跟上你的脚步。');endRescue(true);}
+    else if(choiceId==='give'){
+      let idx=r.loot.findIndex(i=>i.type==='med'||i.type==='food');let fromInv=false;
+      if(idx<0){idx=p.inventory.findIndex(i=>i.type==='med'||i.type==='food');fromInv=true;}
+      if(idx>=0){const it=fromInv?p.inventory.splice(idx,1)[0]:r.loot.splice(idx,1)[0];
+        logs.push('你把'+it.label+'递给'+d.npc+'，帮他处理好伤口。他脸色好了很多。');}
+      else if(p.coins>=50){p.coins-=50;logs.push('你没有药品食物，塞给他50币和半瓶水，他感激地点头。');}
+      else logs.push('你摸遍口袋没有药品食物，只能撕下布条帮他重新包扎。');
+      endRescue(true);
+    }else if(choiceId==='leave'){
+      r.dialogue=null;
+      logs.push('你转身离开。'+d.npc+' 没有喊，只是把头埋进了膝盖。');
+      if(r.mission&&r.mission.type==='rescue'&&!r.mission.done)
+        logs.push('⚠️ 撤离任务【'+r.mission.name+'】未完成，继续探索还能回去救他。');
+    }else return {error:'未知对话选项'};
+  }
+  save();
+  return {logs,raid:raidView(p),player:publicPlayer(p)};
+}
+function chooseRole(p,body){
+  if(raids[p.id])return {error:'局内不能切换定位，撤离回大厅再换'};
+  const role=ROLES[body.role];
+  if(!role)return {error:'未知定位'};
+  if(p.role===role.id)return {error:'你已经是'+role.name+'了'};
+  let cost=0;
+  if(p.role){cost=200;if(p.coins<cost)return {error:'切换定位需要200废土币，你只有'+p.coins};}
+  p.coins-=cost;p.role=role.id;save();
+  systemSay('🎖️ '+p.name+' 选择了定位【'+role.icon+role.name+'】！');
+  return {logs:['🎖️ 定位已设为【'+role.icon+role.name+'】：'+role.desc+'。专属技能【'+role.skill.name+'】：'+role.skill.desc+(cost?'（切换花费200币）':'（首次选择免费）')],
+    player:publicPlayer(p)};
+}
+
 function raidView(p){
   const r=raids[p.id];if(!r)return null;
   const ph=phaseOf(r),d=derived(p);
@@ -450,6 +604,9 @@ function raidView(p){
     loot:r.loot.map(publicItem),lootCoins:r.lootCoins,lootMaterials:r.lootMaterials,
     lootValue:value,lootWeight:weight,capacity:d.capacity,overweight:weight>d.capacity,
     kills:r.kills,cooldowns:r.cooldowns,evac:evac,evacuating:r.evacuating||null,
+    mission:missionView(r),companion:r.companion||null,
+    dialogue:r.dialogue?{npc:r.dialogue.npc,job:r.dialogue.job,stage:r.dialogue.stage,text:r.dialogue.text,choices:r.dialogue.choices}:null,
+    warnings:warningsFor(p,r),medCount:medCount(p,r),lowHp:r.hp<r.maxHp*0.3,
     event:r.event?{id:r.event.id,title:r.event.title,text:r.event.text,
       choices:r.event.choices.map(c=>({id:c.id,text:c.text}))}:null,
     enemy:r.enemy?{name:r.enemy.name,typeName:r.enemy.typeName,typeDesc:r.enemy.typeDesc,
@@ -472,7 +629,9 @@ function evacInfo(p,r){
   return {value,weight,capacity:cap,overweight:weight>cap,turnsNeeded:turns,
     ambushChance:Math.round(ambush*100),successEstimate:success,alert:Math.round(r.alert),
     condition:cond.name,fee:cond.fee||0,tribute:!!cond.tribute,needStep:cond.needStep||0,
-    difficulty:value<400?'轻松':value<1200?'有点刺激':value<2500?'危险':'九死一生'};
+    difficulty:value<400?'轻松':value<1200?'有点刺激':value<2500?'危险':'九死一生',
+    heliWaves:clamp(turns,2,5),missionDone:!!(r.mission&&r.mission.done),
+    missionName:r.mission?r.mission.name:null};
 }
 function startRaid(p,mapId){
   if(raids[p.id])return {error:'你已经在局内了，先撤离或战死再说'};
@@ -481,12 +640,15 @@ function startRaid(p,mapId){
   const d=derived(p);p.raids++;
   raids[p.id]={map,step:0,scene:'出发点',hp:d.maxHp,maxHp:d.maxHp,loot:[],lootCoins:0,
     lootMaterials:{},kills:0,enemy:null,event:null,energy:30,combo:0,cooldowns:{},
-    hunger:100,thirst:100,infection:0,stamina:100,alert:0,poison:0,evacuating:null,ambushed:false};
+    hunger:100,thirst:100,infection:0,stamina:100,alert:0,poison:0,evacuating:null,ambushed:false,
+    mission:map.mission?Object.assign({},map.mission,{progress:0,done:false}):null,role:p.role,
+    companion:null,dialogue:null,rescuedThisRun:false,rescueOffered:false};
   save();
   const sc=SCENES[map.id][0];
   return {logs:['🌅 清晨，你背上背包，踏入【'+map.name+'】。'+map.desc+'。',
     '📍 '+sc.name+'：'+pick(sc.text),
-    '规则：搜刮带走战利品，死了本局全掉。背包越值钱，撤离越难——贪还是走，你自己掂量。撤离条件：'+map.evac.name+'。'],
+    '规则：搜刮带走战利品，死了本局全掉。背包越值钱，撤离越难——贪还是走，你自己掂量。',
+    '🎯 本局撤离任务【'+(map.mission?map.mission.name:'无')+'】：'+(map.mission?map.mission.desc:'')+'。完成任务后呼叫直升机，坚守尸潮等直升机到达才能撤离。撤离条件：'+map.evac.name+'。'],
     raid:raidView(p),player:publicPlayer(p)};
 }
 function die(p,logs){
@@ -565,6 +727,12 @@ function killEnemy(p,r,logs){
   }
   if(chance(0.25)){const f=genFood();r.loot.push(f);logs.push('🍞 还搜到食物：'+f.name);}
   r.alert+=e.boss?15:3;
+  if(r.evacuating&&r.evacuating.waveActive){
+    r.evacuating.waveActive=false;r.evacuating.wavesCleared++;
+    logs.push('🚁 尸潮第 '+r.evacuating.wavesCleared+'/'+r.evacuating.wavesNeeded+' 波被打退！'+
+      (r.evacuating.wavesCleared>=r.evacuating.wavesNeeded?'直升机已经悬停在头顶，点「登机撤离」！':'直升机还在路上，继续坚守，点「坚守尸潮」迎接下一波。'));
+    if(r.companion)logs.push('🤝 '+r.companion.name+' 在旁边帮你压阵：「撑住，直升机快到了！」');
+  }
   save();
 }
 function enemyTurn(p,r,logs,defending){
@@ -601,7 +769,7 @@ function enemyTurn(p,r,logs,defending){
     r.hp-=dmg;r.energy=clamp(r.energy+10,0,100);r.combo=0;
     logs.push('🧟 '+e.name+(e.type==='spitter'?' 喷出一口酸液':' 撕咬你')+(defending?'（被格挡减伤）':'')+
       '，造成 '+dmg+' 点伤害，你剩余生命 '+Math.max(0,r.hp)+'/'+r.maxHp);
-    if(chance(0.35)){r.infection=clamp(r.infection+rnd(4,10),0,100);
+    if(chance(0.35)){r.infection=clamp(r.infection+Math.round(rnd(4,10)*(p.role==='medic'?0.5:1)),0,100);
       logs.push('🦠 伤口被尸毒污染，感染值升至 '+Math.round(r.infection)+'%');}
     if(e.type==='poison'&&!d.poisonImmune){r.poison=3;
       logs.push('☠️ 毒液渗进伤口，你中毒了！接下来几回合持续掉血。');}
@@ -622,6 +790,7 @@ function combat(p,body){
   const r=raids[p.id];
   if(!r||!r.enemy)return {error:'没有敌人，先搜刮探索'};
   if(r.event)return {error:'先处理眼前的突发事件'};
+  if(r.dialogue)return {error:'先完成与幸存者的对话'};
   const action=body.action||'attack',aim=body.aim||'core';
   const logs=[];const d=derived(p);
   for(const k of Object.keys(r.cooldowns))if(r.cooldowns[k]>0)r.cooldowns[k]--;
@@ -650,12 +819,38 @@ function combat(p,body){
       if(!killed&&r.enemy){r.enemy.armorBreak=3;
         logs.push('🔨 震荡波震碎了 '+r.enemy.name+' 的防御（破甲3回合），巨响也惊动了尸群！');
         if(chance(0.4)){r.enemy.stun=1;logs.push('💫 它被震得站不稳！');}}}
+  }else if(action==='role'){
+    const role=p.role?ROLES[p.role]:null;
+    if(!role)return {error:'还没选定位，回大厅先选一个定位（突击手/医疗兵/侦察兵/重装坦克/工程师/拾荒者）'};
+    const sk=role.skill;
+    if(r.energy<sk.cost)return {error:'能量不足：定位技能【'+sk.name+'】需要 '+sk.cost+'，你只有 '+r.energy};
+    if((r.cooldowns[sk.id]||0)>0)return {error:'定位技能【'+sk.name+'】冷却中，还剩 '+r.cooldowns[sk.id]+' 回合'};
+    r.energy-=sk.cost;r.cooldowns[sk.id]=sk.cd;
+    logs.push('🎖️ '+role.icon+role.name+'专属技能【'+sk.name+'】！');
+    if(sk.id==='burst'){const before=r.enemy.hp;killed=playerStrike(p,r,logs,2.2,'head',{});
+      if(!killed&&r.enemy&&r.enemy.hp===before)killed=playerStrike(p,r,logs,1.6,aim,{});}
+    else if(sk.id==='heal'){const heal=Math.round(r.maxHp*0.35);r.hp=clamp(r.hp+heal,0,r.maxHp);
+      r.poison=0;r.infection=clamp(r.infection-30,0,100);
+      logs.push('⛑️ 战地治疗恢复 '+heal+' 点生命，毒素清除，感染减轻。（'+r.hp+'/'+r.maxHp+'）');}
+    else if(sk.id==='smoke'){r.enemy.stun=Math.max(r.enemy.stun,1);r.stamina=100;
+      logs.push('💨 烟雾弹炸开，'+r.enemy.name+' 失去目标，体力回满！');}
+    else if(sk.id==='shieldwall'){killed=playerStrike(p,r,logs,1.3,aim,{});
+      const heal=Math.round(r.maxHp*0.15);r.hp=clamp(r.hp+heal,0,r.maxHp);
+      if(!killed&&r.enemy)r.enemy.stun=Math.max(r.enemy.stun,1);
+      logs.push('🛡️ 盾墙冲撞恢复 '+heal+' 点生命，敌人被撞懵了！');}
+    else if(sk.id==='taser'){killed=playerStrike(p,r,logs,1.5,aim,{});
+      if(!killed&&r.enemy){r.enemy.armorBreak=3;if(chance(0.5))r.enemy.stun=1;
+        logs.push('⚡ 电击陷阱触发，'+r.enemy.name+' 防御被击穿！');}}
+    else if(sk.id==='distract'){killed=playerStrike(p,r,logs,0.9,aim,{});
+      const stolen=rnd(30,90);r.lootCoins+=stolen;
+      if(!killed&&r.enemy)r.enemy.stun=Math.max(r.enemy.stun,1);
+      logs.push('🎒 声东击西得手，顺走废土币 +'+stolen+'，敌人被引开！');}
   }else if(action==='defend'){
     defending=true;r.energy=clamp(r.energy+25,0,100);r.stamina=clamp(r.stamina+20,0,100);
     logs.push('🛡️ 你架起防御姿态，观察 '+r.enemy.name+' 的动作（本回合减伤60%，能量+25，体力恢复）');
   }else return {error:'未知战斗动作'};
   if(survivalTick(p,r,logs,2,3))return die(p,logs);
-  if(killed){killEnemy(p,r,logs);save();
+  if(killed){killEnemy(p,r,logs);checkMission(p,r,logs);save();
     return {logs,raid:raidView(p),player:publicPlayer(p)};}
   if(r.enemy&&enemyTurn(p,r,logs,defending))return die(p,logs);
   r.energy=clamp(r.energy+d.energyRegen,0,100);
@@ -710,15 +905,21 @@ function explore(p){
   if(!r)return {error:'还没进图，先选地图出发'};
   if(r.enemy)return {error:'僵尸挡在面前，先战斗或逃跑！'};
   if(r.event)return {error:'先处理眼前的突发事件'};
-  if(r.evacuating)return {error:'你正在撤离读条中，坚守或放弃撤离'};
+  if(r.dialogue)return {error:'先完成与幸存者的对话'};
+  if(r.evacuating)return {error:'直升机还没到，坚守尸潮或放弃撤离'};
   r.step++;
   const ph=phaseOf(r);
   const sc=sceneFor(r);r.scene=sc.name;
   const logs=['📍 【'+sc.name+'】'+sc.text];
   if(r.step%4===0)logs.push(ph.icon+' 时间推进：现在是'+ph.name+'。'+ph.desc+'。');
-  r.alert+= (2+r.step*0.15)*ph.alertMul*(1+lootValue(r)/6000);
+  r.alert+= (2+r.step*0.15)*ph.alertMul*(1+lootValue(r)/6000)*(p.role==='scout'?0.7:1);
   r.stamina=clamp(r.stamina+8,0,100);
   if(survivalTick(p,r,logs,4,6))return die(p,logs);
+  const needRescue=r.mission&&r.mission.type==='rescue'&&!r.mission.done;
+  if(!r.companion&&((needRescue&&r.step>=2)||(!r.rescueOffered&&r.step>=3&&chance(0.2)))){
+    r.rescueOffered=true;startDialogue(p,r,logs);save();
+    return {logs,raid:raidView(p),player:publicPlayer(p)};
+  }
   const roll=Math.random();
   if(roll<0.16){
     const ev=pick(EVENTS);
@@ -749,6 +950,7 @@ function explore(p){
   }else{
     logs.push('🌫️ 你仔细搜了一圈，只找到些破烂。远处传来尸吼，你决定继续深入——或者见好就收。');
   }
+  checkMission(p,r,logs);
   save();
   return {logs,raid:raidView(p),player:publicPlayer(p)};
 }
@@ -856,11 +1058,12 @@ function evacuate(p,body){
   if(!r)return {error:'不在局内'};
   if(r.enemy)return {error:'僵尸缠着你，先打死或逃跑再撤！'};
   if(r.event)return {error:'先处理眼前的突发事件'};
+  if(r.dialogue)return {error:'先完成与幸存者的对话'};
   const logs=[];const cond=r.map.evac;
   if(body.mode==='cancel'){
-    if(!r.evacuating)return {error:'还没开始撤离'};
-    r.evacuating=null;
-    logs.push('你放弃了这次撤离，熄灭信号，重新潜入阴影。贪一把，还是等天亮？');
+    if(!r.evacuating)return {error:'还没呼叫直升机'};
+    r.evacuating=null;r.alert+=15;
+    logs.push('你取消了直升机呼叫，信号烟熄灭。飞行员在电台里骂了一句。警戒度上升——尸群知道你在这了。');
     return {logs,raid:raidView(p),player:publicPlayer(p)};
   }
   if(body.mode==='discard'){
@@ -868,12 +1071,15 @@ function evacuate(p,body){
     let idx=0;r.loot.forEach((it,i)=>{if(itemValue(it)>itemValue(r.loot[idx]))idx=i;});
     const it=r.loot.splice(idx,1)[0];
     r.alert=Math.max(0,r.alert-20);
-    logs.push('你咬牙扔掉最值钱的 '+it.label+'（价值 '+itemValue(it)+' 币），背包轻了，尸群的注意力也被引开了。命比装备重要。');
-    if(r.evacuating)r.evacuating.turnsNeeded=Math.max(1,r.evacuating.turnsNeeded-1);
+    logs.push('你咬牙扔掉最值钱的 '+it.label+'（价值 '+itemValue(it)+' 币），背包轻了，尸群被引开了。命比装备重要。');
+    if(r.evacuating&&r.evacuating.wavesNeeded>1)r.evacuating.wavesNeeded--;
+    checkMission(p,r,logs);
     save();
     return {logs,raid:raidView(p),player:publicPlayer(p)};
   }
   if(!r.evacuating){
+    if(r.mission&&!r.mission.done)
+      return {error:'撤离任务未完成：【'+r.mission.name+'】'+r.mission.desc+'（进度 '+r.mission.progress+'/'+r.mission.target+'）。先完成任务，直升机才会来接你。'};
     if(cond.needStep&&r.step<cond.needStep)
       return {error:'撤离条件未达成：'+cond.name+'（需要先深入探索至少 '+cond.needStep+' 步，你现在 '+r.step+' 步）'};
     if(cond.fee){
@@ -881,72 +1087,88 @@ function evacuate(p,body){
       if(total<cond.fee)return {error:'撤离条件未达成：'+cond.name+' 需要 '+cond.fee+' 币，你只有 '+total+'（多搜刮或卖点战利品）'};
       let pay=cond.fee;
       const fromLoot=Math.min(r.lootCoins,pay);r.lootCoins-=fromLoot;pay-=fromLoot;p.coins-=pay;
-      logs.push('🪙 你付了 '+cond.fee+' 币买路费。对方掂了掂钱袋，侧身让开通道：「快走，尸群要来了。」');
+      logs.push('🪙 你付了 '+cond.fee+' 币买路费。对方侧身让开通道：「直升机在路上了，守住撤离点！」');
     }
     if(cond.tribute){
-      if(!r.loot.length)return {error:'撤离条件未达成：'+cond.name+'，但你背包空空，没东西可上交'};
-      let idx=0;r.loot.forEach((it,i)=>{if(itemValue(it)<itemValue(r.loot[idx]))idx=i;});
-      const it=r.loot.splice(idx,1)[0];
-      logs.push('🎁 你上交了 '+it.label+' 作为买路钱。通道打开了，但能不能活着走完，还得看运气。');
+      const candidates=r.loot.filter(i=>i.type!=='mission');
+      if(!candidates.length)return {error:'撤离条件未达成：'+cond.name+'，但你背包里没有可上交的战利品（任务物品不能交）'};
+      let it=candidates[0];candidates.forEach(x=>{if(itemValue(x)<itemValue(it))it=x;});
+      r.loot.splice(r.loot.indexOf(it),1);
+      logs.push('🎁 你上交了 '+it.label+' 作为买路钱。通道打开了。');
     }
     const info=evacInfo(p,r);
-    r.evacuating={progress:0,turnsNeeded:info.turnsNeeded,ambushed:false};
-    logs.push('🚁 开始撤离！'+cond.name+'。背包总价值 '+info.value+' 币，负重 '+info.weight+'/'+info.capacity+'kg，警戒度 '+info.alert+'。');
-    logs.push('撤离难度【'+info.difficulty+'】：需要坚守 '+info.turnsNeeded+' 回合，每回合被伏击概率约 '+info.ambushChance+'%，预估成功率 '+info.successEstimate+'%。'+
+    r.evacuating={phase:'waiting',wavesNeeded:info.heliWaves,wavesCleared:0,waveActive:false,ambushed:false};
+    logs.push('🚁 已呼叫直升机！'+cond.name+'。飞行员回复：「收到，'+info.heliWaves+' 波尸潮的时间后到达撤离点，守住！」');
+    logs.push('🎒 背包总价值 '+info.value+' 币，负重 '+info.weight+'/'+info.capacity+'kg，警戒度 '+info.alert+'。撤离难度【'+info.difficulty+'】，需要坚守 '+info.heliWaves+' 波尸潮。'+
       (info.value>1200?'你背包里的好东西散发着「味道」，尸群全被引过来了——有了好东西，想走可没那么容易！':''));
-    logs.push('点「坚守撤离」推进读条；也可以丢弃最贵物品降风险，或放弃撤离继续搜。');
+    if(r.companion)logs.push('🤝 '+r.companion.name+' 握紧武器站在你身边：「一起守住，等直升机！」');
+    logs.push('点「坚守尸潮」迎接第一波；也可以丢弃最贵物品减少波次，或放弃撤离继续搜。');
     save();
     return {logs,raid:raidView(p),player:publicPlayer(p)};
   }
-  // 推进一回合读条
+  // 已呼叫直升机
+  if(r.evacuating.wavesCleared<r.evacuating.wavesNeeded){
+    r.evacuating.waveActive=true;r.evacuating.ambushed=true;
+    const wave=r.evacuating.wavesCleared+1;
+    r.enemy=spawnZombie(r,null,wave>=2||chance(0.4));
+    r.enemy.hp=Math.round(r.enemy.hp*(1+wave*0.18));r.enemy.maxHp=r.enemy.hp;
+    r.enemy.atk=Math.round(r.enemy.atk*(1+wave*0.12));
+    r.alert+=6*phaseOf(r).alertMul;
+    logs.push('🧟🌊 尸潮第 '+wave+'/'+r.evacuating.wavesNeeded+' 波涌向撤离点！'+r.enemy.name+'（'+r.enemy.typeName+'）带头扑来，生命 '+r.enemy.hp+'，攻击 '+r.enemy.atk+'。直升机的轰鸣声越来越近——坚持住！');
+    if(r.companion&&chance(0.6)){const dmg=rnd(8,20);r.enemy.hp-=dmg;
+      logs.push('🤝 '+r.companion.name+' 从侧面偷袭，造成 '+dmg+' 点伤害！');}
+    if(survivalTick(p,r,logs,3,4))return die(p,logs);
+    save();
+    return {logs,raid:raidView(p),player:publicPlayer(p)};
+  }
+  // 直升机到达，登机结算
   const info=evacInfo(p,r);
-  r.evacuating.progress++;
-  r.alert+=4*phaseOf(r).alertMul;
-  if(survivalTick(p,r,logs,3,4))return die(p,logs);
-  if(r.evacuating.progress<r.evacuating.turnsNeeded&&chance(info.ambushChance/100)){
-    r.evacuating.ambushed=true;r.ambushed=true;
-    r.evacuating.progress=Math.max(0,r.evacuating.progress-1);
-    r.enemy=spawnZombie(r,null,chance(0.5));
-    logs.push('⚠️ 撤离读条 '+r.evacuating.progress+'/'+r.evacuating.turnsNeeded+' 时，尸吼炸响——'+r.enemy.name+' 带着尸群伏击了撤离点！打退它才能继续撤离！');
-    save();
-    return {logs,raid:raidView(p),player:publicPlayer(p)};
-  }
-  if(r.evacuating.progress<r.evacuating.turnsNeeded){
-    logs.push('⏳ 撤离读条 '+r.evacuating.progress+'/'+r.evacuating.turnsNeeded+'……你握紧武器盯着黑暗，信号烟在风里摇晃。尸吼声越来越近了。');
-    save();
-    return {logs,raid:raidView(p),player:publicPlayer(p)};
-  }
-  // 撤离成功：分档
-  const perfect=!r.evacuating.ambushed&&!info.overweight;
+  const perfect=r.hp>r.maxHp*0.4&&!info.overweight;
   const lostItems=[];
   if(!perfect){
     const loseCount=Math.floor(r.loot.length*0.25);
     for(let i=0;i<loseCount;i++)lostItems.push(r.loot.splice(rnd(0,r.loot.length-1),1)[0]);
-    if(lostItems.length)logs.push('🏃 仓促撤离！慌乱中掉落了 '+lostItems.map(i=>i.label).join('、'));
+    if(lostItems.length)logs.push('🏃 仓促登机！慌乱中掉落了 '+lostItems.map(i=>i.label).join('、'));
   }
+  const titleBefore=titleOf(p);
   p.evacuations++;
+  if(r.companion)p.rescues=(p.rescues||0)+1;
+  const broughtItems=r.loot.slice();
   const equipped=[];
   for(const item of r.loot){
     if(item.type==='equip'&&itemScore(item)>itemScore(p.equipment[item.slot])){
       if(p.equipment[item.slot])p.inventory.push(p.equipment[item.slot]);
       p.equipment[item.slot]=item;equipped.push(item.label);
-    }else p.inventory.push(item);
+    }else if(item.type!=='mission')p.inventory.push(item);
   }
   if(p.inventory.length>120)p.inventory=p.inventory.slice(-120);
   p.coins+=r.lootCoins;
   for(const k of Object.keys(r.lootMaterials))p.materials[k]=(p.materials[k]||0)+r.lootMaterials[k];
-  const bonus=perfect?Math.round(lootValue(r)*0.05)+30:0;
+  const bonus=(perfect?Math.round(lootValue(r)*0.05)+30:0)+(r.companion?100:0);
   if(bonus)p.coins+=bonus;
-  const exp=Math.round((20+r.kills*8+r.loot.length*5)*r.map.expMul*(perfect?1.3:1));
-  logs.push((perfect?'🌟 完美撤离！':'🚁 撤离成功！')+'从'+r.map.name+'带回 '+r.loot.length+' 件战利品、废土币 '+r.lootCoins+
-    (bonus?'，完美撤离奖励 +'+bonus+' 币':'')+'，击杀 '+r.kills+' 只僵尸，经验 +'+exp);
+  const exp=Math.round((20+r.kills*8+r.loot.length*5)*r.map.expMul*(perfect?1.3:1)+(r.companion?30:0));
+  logs.push('🚁 直升机降下绳梯，你'+(r.companion?'拉着'+r.companion.name+'一起':'')+'爬了上去。舱门关闭，尸群在下方嘶吼——');
+  logs.push((perfect?'🌟 完美撤离成功！':'🚁 撤离成功！')+'从'+r.map.name+'带回 '+broughtItems.length+' 件战利品、废土币 '+r.lootCoins+
+    (bonus?'，奖励 +'+bonus+' 币':'')+'，击杀 '+r.kills+' 只僵尸，经验 +'+exp);
   if(equipped.length)logs.push('🛡️ 自动装备了更好的：'+equipped.join('、'));
   gainExp(p,exp,logs);
   const d=derived(p);
-  p.hp=p.skills.includes('medic')?d.maxHp:clamp(r.hp+Math.round(d.maxHp*0.3),1,d.maxHp);
-  systemSay((perfect?'🌟 ':'🚁 ')+p.name+' 从'+r.map.name+(perfect?'完美撤离':'成功撤离')+'，带回价值约 '+lootValue(r)+' 币的战利品！');
+  p.hp=(p.skills.includes('medic')||p.role==='medic')?d.maxHp:clamp(r.hp+Math.round(d.maxHp*0.3),1,d.maxHp);
+  const titleAfter=titleOf(p);
+  if(titleAfter.name!==titleBefore.name){
+    logs.push('🎖️ 称号晋升！【'+titleBefore.icon+titleBefore.name+'】→【'+titleAfter.icon+titleAfter.name+'】（装备评分 '+titleAfter.gearScore+'，撤离 '+p.evacuations+' 次）');
+    systemSay('🎖️ '+p.name+' 称号晋升为【'+titleAfter.icon+titleAfter.name+'】！');
+  }
+  const settlement={perfect,map:r.map.name,items:broughtItems.map(publicItem),
+    lostItems:lostItems.map(publicItem),coins:r.lootCoins,bonus,exp,kills:r.kills,
+    materials:Object.assign({},r.lootMaterials),
+    mission:r.mission?{name:r.mission.name,done:r.mission.done}:null,
+    companion:r.companion?r.companion.name:null,
+    titleBefore:titleBefore.name,titleAfter:titleAfter.name,
+    totalValue:lootValue(r)};
+  systemSay((perfect?'🌟 ':'🚁 ')+p.name+' 从'+r.map.name+(perfect?'完美撤离':'成功撤离')+'，带回价值约 '+settlement.totalValue+' 币的战利品！');
   delete raids[p.id];save();broadcast('leaderboard',leaderboard());
-  return {logs,raid:null,player:publicPlayer(p)};
+  return {logs,raid:null,player:publicPlayer(p),settlement};
 }
 function useMed(p){
   const r=raids[p.id];
@@ -956,11 +1178,12 @@ function useMed(p){
   if(idx<0){idx=p.inventory.findIndex(i=>i.type==='med');fromInv=true;}
   if(idx<0)return {error:'没有药品（宝箱、商店、神秘商人处可获得）'};
   const item=fromInv?p.inventory.splice(idx,1)[0]:r.loot.splice(idx,1)[0];
-  const heal=Math.round((item.heal||40)*(p.skills.includes('medic')?1.8:1));
+  const heal=Math.round((item.heal||40)*(p.skills.includes('medic')?1.8:1)*(p.role==='medic'?1.6:1));
   r.hp=clamp(r.hp+heal,0,r.maxHp);
   const logs=['💊 使用'+item.label+'，恢复 '+heal+' 点生命（'+r.hp+'/'+r.maxHp+'）'];
   if(/抗生素|解毒剂/.test(item.name)){r.infection=clamp(r.infection-50,0,100);r.poison=0;
     logs.push('🦠 感染被压制，感染值降至 '+Math.round(r.infection)+'%，毒素清除。');}
+  if(medCount(p,r)<2)logs.push('💊 药品不足提醒：只剩 '+medCount(p,r)+' 个药品了，尽快搜刮或撤离补给！');
   if(r.enemy){logs.push('用药的间隙，僵尸扑了上来！');
     if(enemyTurn(p,r,logs,false))return die(p,logs);}
   save();
@@ -1047,7 +1270,7 @@ function enhance(p,itemId){
   if(!found||found.item.type!=='equip')return {error:'找不到这件装备'};
   const item=found.item;
   if((item.enhance||0)>=10)return {error:'已强化到 +10 满级'};
-  const costCoins=60+item.enhance*70,costScrap=2+item.enhance*2;
+  const costCoins=Math.round((60+item.enhance*70)*(p.role==='engineer'?0.7:1)),costScrap=Math.max(1,Math.round((2+item.enhance*2)*(p.role==='engineer'?0.7:1)));
   if(p.coins<costCoins)return {error:'强化需要 '+costCoins+' 废土币，你只有 '+p.coins};
   if(p.materials.scrap<costScrap)return {error:'强化需要金属零件 x'+costScrap+'，你只有 '+p.materials.scrap};
   p.coins-=costCoins;p.materials.scrap-=costScrap;
@@ -1124,8 +1347,8 @@ function sellItem(p,body){
   const idx=p.inventory.findIndex(i=>i.id===body.itemId);
   if(idx<0)return {error:'背包里没有这件东西（已装备的先卸下再卖）'};
   const item=p.inventory.splice(idx,1)[0];
-  const price=sellPrice(item);p.coins+=price;save();
-  return {logs:['💰 出售 '+item.label+'，获得 '+price+' 废土币（当前 '+p.coins+'）'],player:publicPlayer(p)};
+  const price=Math.round(sellPrice(item)*(p.role==='scavenger'?1.15:1));p.coins+=price;save();
+  return {logs:['💰 出售 '+item.label+'，获得 '+price+' 废土币（当前 '+p.coins+'）'+(p.role==='scavenger'?'（拾荒者售价+15%）':'')],player:publicPlayer(p)};
 }
 function marketView(p){
   return db.market.slice(-60).reverse().map(l=>({id:l.id,seller:l.seller,price:l.price,
@@ -1236,6 +1459,18 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:4px;borde
 .modal p{line-height:1.9;font-size:15px}
 .modal button{display:block;width:100%;margin:8px 0;text-align:left;padding:12px}
 .enemybox{border:1px solid #7a2b2b;background:rgba(60,12,12,.35);border-radius:10px;padding:10px;margin-top:8px}
+.titlebadge{display:inline-block;background:linear-gradient(90deg,#7a5c14,#c99a2e);color:#fff8dd;border-radius:20px;padding:3px 12px;font-weight:bold;font-size:14px;box-shadow:0 0 10px rgba(201,154,46,.5)}
+.rolebadge{display:inline-block;background:#2c4a2c;border:1px solid #6b8a3a;border-radius:20px;padding:3px 10px;font-size:13px;margin-left:6px}
+.warnbar{background:linear-gradient(90deg,#7a1414,#a51f1f);border:2px solid #ff5252;border-radius:10px;padding:10px 12px;margin:8px 0;font-weight:bold;color:#fff;animation:warnflash .7s infinite alternate;line-height:1.7}
+@keyframes warnflash{from{box-shadow:0 0 4px rgba(255,82,82,.4)}to{box-shadow:0 0 18px rgba(255,82,82,.95)}}
+button.urgent{background:linear-gradient(180deg,#c62828,#8e1616)!important;border-color:#ff8a80!important;animation:warnflash .6s infinite alternate;font-weight:bold}
+#combatPanel{position:sticky;top:64px;z-index:15;border:2px solid #7a2b2b;background:linear-gradient(180deg,rgba(46,14,14,.97),rgba(24,10,10,.97));border-radius:12px;padding:12px;margin-bottom:12px;display:none;box-shadow:0 6px 24px rgba(0,0,0,.6)}
+#combatPanel .bar{height:20px}
+.missionbox{border:1px dashed #c99a2e;border-radius:10px;padding:9px 11px;margin:8px 0;background:rgba(60,44,8,.35);line-height:1.8;font-size:13px}
+.rolegrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.rolecard{text-align:left;padding:9px;border-radius:10px}
+.rolecard.active{outline:2px solid #e8d44d;background:linear-gradient(180deg,#5d7a2e,#435c20)}
+.settleitems{max-height:300px;overflow-y:auto;text-align:left}
 </style></head><body>
 <header><h1>梦中江湖 <small>末日生存 · 搜打撤</small></h1>
 <div class="muted"><span id="clock"></span> · 在线幸存者：<b id="online" style="color:#e8d44d">0</b> 人 <span id="onlineNames"></span></div></header>
@@ -1252,6 +1487,8 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:4px;borde
   <div class="panel"><h2>🧍 幸存者档案</h2><div id="profile"></div>
   <button class="gold" onclick="act('insight')">💡 领悟被动技能（3点）</button>
   <div class="muted">领悟点：在线每分钟+1，每击杀10只+1，事件也可得</div></div>
+  <div class="panel"><h2>🎖️ 末日定位（职业）</h2><div id="roleBox"></div>
+  <div class="muted">首次选择免费，切换200币；每个定位有专属被动和专属技能</div></div>
   <div class="panel"><h2>🛡️ 装备部位（10部位）</h2><div id="equipment" class="equipgrid"></div>
   <div id="sets" class="muted" style="margin-top:6px"></div></div>
   <div class="panel"><h2>🎒 背包（点选后操作）</h2><div id="bag" class="baggrid"></div>
@@ -1259,15 +1496,17 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:4px;borde
   <div class="muted">局外可换装/出售/分解/强化/洗练/上架拍卖</div></div>
 </div>
 <div>
+  <div id="combatPanel"></div>
   <div class="panel"><h2>🗺️ 搜打撤 · 选择地图</h2><div id="maps" class="maps"></div>
+  <div id="warnBar"></div>
   <div id="raidBar"></div>
   <div id="combatBar" style="margin-top:8px"></div>
   <div style="margin-top:6px">
     <button id="btnExplore" onclick="act('explore')" disabled>🔍 深入搜刮</button>
     <button id="btnMed" onclick="act('med')" disabled>💊 用药品</button>
     <button id="btnEat" onclick="act('eat')" disabled>🍞 吃东西/喝水</button>
-    <button id="btnEvac" class="gold" onclick="evac('start')" disabled>🚁 开始撤离</button>
-    <button id="btnEvacGo" class="gold" onclick="evac('go')" disabled>⏳ 坚守撤离读条</button>
+    <button id="btnEvac" class="gold" onclick="evac('start')" disabled>🚁 呼叫直升机撤离</button>
+    <button id="btnEvacGo" class="gold" onclick="evac('go')" disabled>🌊 坚守尸潮</button>
     <button id="btnDiscard" onclick="evac('discard')" disabled>🎒 丢弃最贵物品降风险</button>
     <button id="btnEvacCancel" onclick="evac('cancel')" disabled>↩️ 放弃撤离</button>
   </div></div>
@@ -1285,12 +1524,19 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:4px;borde
   · 饥饿/口渴/感染/体力都要管，吃喝药品别省<br>
   · 战斗选瞄准部位打弱点，攒能量放技能，防御回能量<br>
   · 战利品越值钱撤离读条越长、伏击越多，可丢贵重物品保命<br>
-  · 掉落可卖商店或上架拍卖行换废土币，强化/洗练打造极品</div></div>
+  · 掉落可卖商店或上架拍卖行换废土币，强化/洗练打造极品<br>· 先选定位（突击/医疗/侦察/坦克/工程/拾荒），专属技能保命<br>· 每张地图有撤离任务，完成任务呼叫直升机，坚守尸潮等它到达<br>· 救下幸存者有剧情对话，同伴会帮你守撤离点<br>· 装备评分+撤离次数决定称号，从拾荒新手到末日传说</div></div>
 </div>
 </div>
 
 <div class="modal" id="eventModal"><div class="box">
 <h3 id="eventTitle"></h3><p id="eventText"></p><div id="eventChoices"></div>
+</div></div>
+<div class="modal" id="dialogueModal"><div class="box">
+<h3 id="dialogueTitle"></h3><p id="dialogueText"></p><div id="dialogueChoices"></div>
+</div></div>
+<div class="modal" id="settlementModal"><div class="box">
+<h3 id="settlementTitle"></h3><div id="settlementBody" class="settleitems"></div>
+<button class="gold" onclick="document.getElementById('settlementModal').style.display='none'">收下战利品，继续江湖</button>
 </div></div>
 
 <script>
@@ -1321,7 +1567,10 @@ function render(){
  document.body.className=raid?('phase-'+raid.phase.name):'';
  $('clock').textContent=raid?(raid.phase.icon+' '+raid.phase.name+' · '+raid.map+' · '+raid.scene):'🏠 大厅休整中';
  var hp=raid?raid.hp:me.hp,maxHp=raid?raid.maxHp:me.maxHp;
- var html='<div class="stat"><span>名号</span><b>'+esc(me.name)+' · '+me.level+'级</b></div>'+
+ var html='<div style="margin-bottom:8px"><span class="titlebadge">'+esc(me.title.icon+' '+me.title.name)+'</span>'+
+  (me.role?'<span class="rolebadge">'+esc(me.role.icon+' '+me.role.name)+'</span>':'<span class="rolebadge" style="background:#5a3a14">未选定位</span>')+'</div>'+
+  '<div class="stat"><span>名号</span><b>'+esc(me.name)+' · '+me.level+'级</b></div>'+
+  '<div class="stat"><span>装备评分 / 称号分</span><b>'+me.title.gearScore+' / '+me.title.score+(me.title.nextName?'（距【'+esc(me.title.nextName)+'】还差 '+(me.title.nextScore-me.title.score)+'）':'（已是最高称号）')+'</b></div>'+
   bar('❤️ 生命',hp,maxHp,'hp')+bar('⭐ 经验',me.exp,me.expNeed,'stamina');
  if(raid){html+=bar('⚡ 能量（放技能）',raid.energy,100,'energy')+
   bar('🍞 饥饿',raid.hunger,100,'hunger')+bar('💧 口渴',raid.thirst,100,'thirst')+
@@ -1336,6 +1585,9 @@ function render(){
   '<div class="stat"><span>领悟点</span><b style="color:#e8d44d">'+me.insight+'</b></div>'+
   '<div style="margin-top:6px">'+(me.skills.length?me.skills.map(function(s){return '<span class="item" title="'+esc(s.desc)+'">💡'+esc(s.name)+'</span>'}).join(''):'<span class="muted">尚未领悟被动技能</span>')+'</div>';
  $('profile').innerHTML=html;
+ $('roleBox').innerHTML='<div class="rolegrid">'+me.roles.map(function(r){
+   var active=me.role&&me.role.id===r.id;
+   return '<button class="rolecard'+(active?' active':'')+'" onclick="chooseRole(\''+r.id+'\')" '+(raid?'disabled':'')+'><b>'+r.icon+' '+esc(r.name)+'</b>'+(active?' ✅':'')+'<br><small>'+esc(r.desc)+'<br>专属技能【'+esc(r.skill.name)+'】'+esc(r.skill.desc)+'</small></button>'}).join('')+'</div>';
  var slotNames={weapon:'⚔️武器',helmet:'⛑️头盔',chest:'🧥上衣',legs:'👖裤子',boots:'🥾鞋子',gloves:'🧤护手',necklace:'📿项链',ring:'💍戒指',belt:'🎗️腰带',backpack:'🎒背包'};
  $('equipment').innerHTML=Object.keys(slotNames).map(function(k){var it=me.equipment[k];
   return '<div class="slot"><div class="slotname">'+slotNames[k]+'</div>'+(it?
@@ -1358,6 +1610,11 @@ function render(){
  $('btnDiscard').disabled=!inRaid||!raid.loot.length;
  $('btnEvacCancel').disabled=!evacuating;
  document.querySelectorAll('.mapcard').forEach(function(b){b.disabled=inRaid});
+ $('warnBar').innerHTML=(inRaid&&raid.warnings&&raid.warnings.length)?
+  '<div class="warnbar">'+raid.warnings.map(function(w){return esc(w.text)}).join('<br>')+'</div>':'';
+ $('btnMed').textContent=inRaid?('💊 用药品（剩'+raid.medCount+'个）'):'💊 用药品';
+ $('btnMed').className=(inRaid&&(raid.lowHp||raid.medCount<2))?'urgent':'';
+ if(evacuating)$('btnEvacGo').textContent=raid.evacuating.wavesCleared>=raid.evacuating.wavesNeeded?'🚁 登机撤离！':'🌊 坚守尸潮（'+(raid.evacuating.wavesCleared+1)+'/'+raid.evacuating.wavesNeeded+'波）';
  if(inRaid){
   var ev=raid.evac;
   $('raidBar').innerHTML='<div style="margin-top:10px">📍 <b>'+esc(raid.map)+' · '+esc(raid.scene)+'</b> '+raid.phase.icon+raid.phase.name+
@@ -1365,8 +1622,10 @@ function render(){
    '<div class="stat"><span>🎒 战利品 '+raid.loot.length+'件 · 总价值</span><b style="color:#e8d44d">'+raid.lootValue+' 币</b></div>'+
    '<div class="stat"><span>负重</span><b style="color:'+(raid.overweight?'#ef5350':'inherit')+'">'+raid.lootWeight+'/'+raid.capacity+'kg'+(raid.overweight?'（超重！撤离更慢）':'')+'</b></div>'+
    '<div class="stat"><span>本局废土币 / 材料</span><b>'+raid.lootCoins+'币 '+Object.keys(raid.lootMaterials).map(function(k){return me.materialDefs[k].name+'x'+raid.lootMaterials[k]}).join(' ')+'</b></div>'+
-   '<div class="muted">撤离条件：'+esc(ev.condition)+(ev.fee?'（'+ev.fee+'币）':'')+' · 难度【'+ev.difficulty+'】· 需坚守'+ev.turnsNeeded+'回合 · 每回合伏击约'+ev.ambushChance+'% · 预估成功率'+ev.successEstimate+'%</div>'+
-   (evacuating?bar('🚁 撤离读条',raid.evacuating.progress,raid.evacuating.turnsNeeded,'evac'):'')+
+   (raid.mission?'<div class="missionbox">🎯 <b>撤离任务【'+esc(raid.mission.name)+'】</b> '+(raid.mission.done?'✅已完成':'⏳进度 '+raid.mission.progress+'/'+raid.mission.target)+'<br>'+esc(raid.mission.desc)+'<br>步骤：①完成撤离任务 '+(raid.mission.done?'✅':'⬜')+' → ②呼叫直升机 '+(evacuating?'✅':'⬜')+' → ③坚守尸潮 '+(evacuating?raid.evacuating.wavesCleared+'/'+raid.evacuating.wavesNeeded+'波':'⬜')+' → ④登机撤离</div>':'')+
+   (raid.companion?'<div class="missionbox">🤝 同伴【'+esc(raid.companion.name)+'】（'+esc(raid.companion.job)+'）跟随中，撤离尸潮时会帮忙，成功撤离有奖励。</div>':'')+
+   '<div class="muted">撤离条件：'+esc(ev.condition)+(ev.fee?'（'+ev.fee+'币）':'')+' · 难度【'+ev.difficulty+'】· 直升机需坚守'+ev.heliWaves+'波尸潮 · 预估成功率'+ev.successEstimate+'%</div>'+
+   (evacuating?bar('🚁 直升机到达进度（尸潮波次）',raid.evacuating.wavesCleared,raid.evacuating.wavesNeeded,'evac'):'')+
    '<div class="baggrid" style="margin-top:6px">'+raid.loot.map(function(it){return itemCell(it,'')}).join('')+'</div>'+
    (raid.enemy?'<div class="enemybox">🧟 <b style="color:#ef5350;font-size:16px">'+esc(raid.enemy.name)+'</b>（'+esc(raid.enemy.typeName)+'）'+
     (raid.enemy.boss?' 👑BOSS阶段'+raid.enemy.phase:'')+(raid.enemy.elite?' ⭐精英':'')+
@@ -1379,13 +1638,31 @@ function render(){
    '<button class="danger" onclick="combat(\\'attack\\')">⚔️ 普攻</button>'+
    me.activeSkills.map(function(s){var cd=raid.cooldowns[s.id]||0;
     return '<button onclick="combat(\\'skill\\',\\''+s.id+'\\')" '+(raid.energy<s.cost||cd>0?'disabled':'')+' title="'+esc(s.desc)+'">🔥'+s.name+'（'+s.cost+'能量'+(cd?'·冷却'+cd:'')+'）</button>'}).join('')+
-   '<button onclick="combat(\\'defend\\')">🛡️ 防御（减伤+回能量）</button>'+
+   (me.role?'<button class="gold" onclick="combat(\'role\')" '+(raid.energy<me.role.skill.cost||(raid.cooldowns[me.role.skill.id]||0)>0?'disabled':'')+' title="'+esc(me.role.skill.desc)+'">'+me.role.icon+'定位技能·'+esc(me.role.skill.name)+'（'+me.role.skill.cost+'能量'+((raid.cooldowns[me.role.skill.id]||0)?'·冷却'+raid.cooldowns[me.role.skill.id]:'')+'）</button>':'')+
+   '<button onclick="combat(\'defend\')">🛡️ 防御（减伤+回能量）</button>'+
    '<button onclick="act(\\'flee\\')">🏃 逃跑（耗体力）</button>'
    :'<span class="muted">'+(evacuating?'撤离读条中，坚守住！':'没有敌人，深入搜刮或见好就收撤离。')+'</span>';
  }else{
   $('raidBar').innerHTML='<div class="muted" style="margin-top:8px">不在局内。选地图出发——清晨出发，夜晚最危险也最肥，记得带食物药品。</div>';
   $('combatBar').innerHTML='';
  }
+ var cp=$('combatPanel');
+ if(inRaid&&raid.enemy){
+  cp.style.display='block';
+  cp.innerHTML='<div style="font-size:16px">⚔️ <b>'+esc(me.name)+'</b> <span class="titlebadge" style="font-size:12px">'+esc(me.title.icon+' '+me.title.name)+'</span>'+
+   (me.role?'<span class="rolebadge">'+esc(me.role.icon+me.role.name)+'</span>':'')+' VS 🧟 <b style="color:#ef5350">'+esc(raid.enemy.name)+'</b></div>'+
+   bar('❤️ 你的生命',raid.hp,raid.maxHp,'hp')+
+   bar('🧟 '+raid.enemy.name+' 生命',raid.enemy.hp,raid.enemy.maxHp,'hp')+
+   bar('⚡ 能量',raid.energy,100,'energy')+
+   '<div class="muted">敌人攻击 '+raid.enemy.atk+' · 防御 '+raid.enemy.def+(raid.enemy.shield?' · 护盾 '+raid.enemy.shield:'')+' · 弱点 '+(raid.enemy.weakness==='head'?'头部':raid.enemy.weakness==='legs'?'腿部':'躯干核心')+(raid.lowHp?' · <b style="color:#ff5252">⚠️血量危险，快用药！</b>':'')+'</div>';
+ }else cp.style.display='none';
+ if(inRaid&&raid.dialogue){
+  $('dialogueTitle').textContent='🆘 救人剧情 · '+raid.dialogue.npc+'（'+raid.dialogue.job+'）';
+  $('dialogueText').textContent=raid.dialogue.text;
+  $('dialogueChoices').innerHTML=raid.dialogue.choices.map(function(c){
+   return '<button onclick="chooseDialogue(\''+c.id+'\')">'+esc(c.text)+'</button>'}).join('');
+  $('dialogueModal').style.display='flex';
+ }else $('dialogueModal').style.display='none';
  if(hasEvent){$('eventTitle').textContent=raid.event.title;$('eventText').textContent=raid.event.text;
   $('eventChoices').innerHTML=raid.event.choices.map(function(c){
    return '<button onclick="chooseEvent(\\''+c.id+'\\')">'+esc(c.text)+'</button>'}).join('');
@@ -1394,7 +1671,7 @@ function render(){
  renderShop();renderMarket();
 }
 function renderBoard(b){
- function tbl(title,rows,key,label){return '<div class="muted">'+title+'</div><table>'+rows.map(function(r,i){return '<tr><td>'+(i+1)+'</td><td>'+esc(r.name)+'</td><td>'+r.level+'级</td><td>'+label+' '+r[key]+'</td></tr>'}).join('')+'</table>'}
+ function tbl(title,rows,key,label){return '<div class="muted">'+title+'</div><table>'+rows.map(function(r,i){return '<tr><td>'+(i+1)+'</td><td>'+esc(r.title?r.title.icon+' ':'')+esc(r.name)+'<br><span class="muted">'+esc(r.title?r.title.name:'')+(r.role?' · '+esc(r.role):'')+'</span></td><td>'+r.level+'级</td><td>'+label+' '+r[key]+'</td></tr>'}).join('')+'</table>'}
  $('board').innerHTML=tbl('击杀榜',b.byKills,'kills','击杀')+tbl('等级榜',b.byLevel,'evacuations','撤离')+tbl('富豪榜',b.byCoins||[],'coins','币');
 }
 function showTab(t){$('shopBox').style.display=t==='shop'?'block':'none';$('marketBox').style.display=t==='market'?'block':'none';
@@ -1430,7 +1707,7 @@ function join(){
   $('maps').innerHTML=r.maps.map(function(m){var st=MAP_STYLE[m.id]||['🗺️','#333'];
    var locked=me.level<m.unlock;
    return '<button class="mapcard" style="background:'+st[1]+'" onclick="startRaid(\\''+m.id+'\\')"><span class="icon">'+st[0]+'</span> <b>'+'★'.repeat(m.diff)+' '+esc(m.name)+'</b>'+
-   '<small>'+esc(m.desc)+'<br>推荐 '+m.unlock+' 级 · 撤离：'+esc(m.evacName)+'</small>'+
+   '<small>'+esc(m.desc)+'<br>推荐 '+m.unlock+' 级 · 🎯任务：'+esc(m.mission||'')+' · 撤离：'+esc(m.evacName)+'</small>'+
    (locked?'<span class="lock">🔒 '+m.unlock+'级解锁</span>':'')+'</button>'}).join('');
   renderBoard(r.leaderboard);render();
   logLine('欢迎来到废土，'+me.name+'。清晨出发搜刮，夜晚怪物狂暴但掉落更肥。背包越值钱撤离越难——贪还是走，你自己掂量。','sys');
@@ -1440,7 +1717,7 @@ function join(){
 function connectSSE(){
  var es=new EventSource('/api/events?id='+me.id);
  es.addEventListener('chat',function(e){var d=JSON.parse(e.data);
-  chatLine(d.system?'<span class="sys">【系统】'+esc(d.text)+'</span>':'<b class="'+(me&&d.name===me.name?'me':'')+'">'+esc(d.name)+'：</b>'+esc(d.text))});
+  chatLine(d.system?'<span class="sys">【系统】'+esc(d.text)+'</span>':'<span class="muted">'+esc(d.title?d.title.icon+d.title.name:'')+(d.role?'·'+esc(d.role):'')+'</span> <b class="'+(me&&d.name===me.name?'me':'')+'">'+esc(d.name)+'：</b>'+esc(d.text))});
  es.addEventListener('presence',function(e){var d=JSON.parse(e.data);$('online').textContent=d.count;$('onlineNames').textContent=d.names.length?'（'+d.names.join('、')+'）':''});
  es.addEventListener('leaderboard',function(e){renderBoard(JSON.parse(e.data))});
  es.addEventListener('notice',function(e){var d=JSON.parse(e.data);if(me&&d.playerId===me.id)logLine(d.text,'sys')});
@@ -1452,6 +1729,8 @@ function combat(action,skill){var aim=$('aim')?$('aim').value:'core';
  api('/api/combat',{id:me.id,action:action,skill:skill,aim:aim}).then(handle)}
 function evac(mode){api('/api/evacuate',{id:me.id,mode:mode}).then(handle)}
 function chooseEvent(choice){api('/api/event',{id:me.id,choice:choice}).then(handle)}
+function chooseDialogue(choice){api('/api/dialogue',{id:me.id,choice:choice}).then(handle)}
+function chooseRole(role){api('/api/role',{id:me.id,role:role}).then(handle)}
 function selectItem(id){selectedId=selectedId===id?null:id;render()}
 function bagOp(op,arg){
  var body={id:me.id};
@@ -1475,6 +1754,18 @@ function handle(r){
  if(r.shop)shopData=r.shop;
  if(r.market)marketData=r.market;
  render();
+ if(r.settlement){var st=r.settlement;
+  $('settlementTitle').textContent=(st.perfect?'🌟 完美撤离成功！':'🚁 撤离成功！')+' '+st.map;
+  $('settlementBody').innerHTML='<p>🎯 撤离任务【'+esc(st.mission?st.mission.name:'')+'】'+(st.mission&&st.mission.done?'✅完成':'')+
+   (st.companion?'<br>🤝 成功救出同伴【'+esc(st.companion)+'】':'')+
+   '<br>☠️ 击杀僵尸 '+st.kills+' 只 · ⭐经验 +'+st.exp+' · 🪙废土币 +'+st.coins+(st.bonus?' · 奖励 +'+st.bonus+'币':'')+
+   '<br>🎖️ 称号：【'+esc(st.titleBefore)+'】→【'+esc(st.titleAfter)+'】</p>'+
+   '<div class="muted">这次带回来的全部物品（总价值约 '+st.totalValue+' 币）：</div>'+
+   (st.items.length?'<div class="baggrid">'+st.items.map(function(it){return itemCell(it,'')}).join('')+'</div>':'<p>（没带回物品）</p>')+
+   (Object.keys(st.materials).length?'<p>🧰 材料：'+Object.keys(st.materials).map(function(k){return me.materialDefs[k].name+'x'+st.materials[k]}).join('、')+'</p>':'')+
+   (st.lostItems.length?'<p style="color:#ef5350">仓促登机掉落：'+st.lostItems.map(function(i){return esc(i.label)}).join('、')+'</p>':'');
+  $('settlementModal').style.display='flex';
+ }
 }
 function sendChat(){var t=$('chatInput').value.trim();if(!t)return;$('chatInput').value='';
  api('/api/chat',{id:me.id,text:t});}
@@ -1504,7 +1795,7 @@ const server=http.createServer(async(req,res)=>{
       return res.end(HTML);
     }
     if(req.method==='GET'&&pathname==='/health'){
-      return sendJson(res,{ok:true,game:'梦中江湖',version:2,online:onlineCount(),
+      return sendJson(res,{ok:true,game:'梦中江湖',version:3,online:onlineCount(),
         players:Object.keys(db.players).length,maps:Object.keys(MAPS).length});
     }
     if(req.method==='GET'&&pathname==='/api/leaderboard')return sendJson(res,leaderboard());
@@ -1531,7 +1822,7 @@ const server=http.createServer(async(req,res)=>{
         if(isNew)systemSay('☣️ 新幸存者 '+name+' 踏入废土！');
         return sendJson(res,{player:publicPlayer(p),raid:raidView(p),
           maps:Object.values(MAPS).map(m=>({id:m.id,name:m.name,diff:m.diff,unlock:m.unlock,
-            desc:m.desc,evacName:m.evac.name})),
+            desc:m.desc,evacName:m.evac.name,mission:m.mission?m.mission.name:null})),
           leaderboard:leaderboard(),shop:shopView(p),market:marketView(p)});
       }
       const p=byId[body.id];
@@ -1540,7 +1831,7 @@ const server=http.createServer(async(req,res)=>{
       if(pathname==='/api/chat'){
         const text=String(body.text||'').trim().slice(0,200);
         if(!text)return sendJson(res,{error:'空消息'},400);
-        const msg={name:p.name,text,time:Date.now()};
+        const msg={name:p.name,text,time:Date.now(),title:titleOf(p),role:p.role?ROLES[p.role].name:null};
         chatHistory.push(msg);if(chatHistory.length>100)chatHistory.shift();
         broadcast('chat',msg);
         return sendJson(res,{ok:true});
@@ -1553,6 +1844,8 @@ const server=http.createServer(async(req,res)=>{
       if(pathname==='/api/med')return sendJson(res,useMed(p));
       if(pathname==='/api/eat')return sendJson(res,eat(p,body));
       if(pathname==='/api/event')return sendJson(res,resolveEvent(p,body.choice));
+      if(pathname==='/api/dialogue')return sendJson(res,resolveDialogue(p,body.choice));
+      if(pathname==='/api/role')return sendJson(res,chooseRole(p,body));
       if(pathname==='/api/evacuate')return sendJson(res,evacuate(p,body));
       if(pathname==='/api/insight')return sendJson(res,comprehend(p));
       if(pathname==='/api/equip')return sendJson(res,equipItem(p,body.itemId));
@@ -1576,4 +1869,4 @@ const server=http.createServer(async(req,res)=>{
     sendJson(res,{error:'服务器开小差了'},500);
   }
 });
-server.listen(PORT,()=>console.log('《梦中江湖》末日搜打撤 v2 已启动，端口 '+PORT));
+server.listen(PORT,()=>console.log('《梦中江湖》末日搜打撤 v3 已启动，端口 '+PORT));
