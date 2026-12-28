@@ -1587,7 +1587,7 @@ function render(){
  $('profile').innerHTML=html;
  $('roleBox').innerHTML='<div class="rolegrid">'+me.roles.map(function(r){
    var active=me.role&&me.role.id===r.id;
-   return '<button class="rolecard'+(active?' active':'')+'" onclick="chooseRole(\''+r.id+'\')" '+(raid?'disabled':'')+'><b>'+r.icon+' '+esc(r.name)+'</b>'+(active?' ✅':'')+'<br><small>'+esc(r.desc)+'<br>专属技能【'+esc(r.skill.name)+'】'+esc(r.skill.desc)+'</small></button>'}).join('')+'</div>';
+   return '<button class="rolecard'+(active?' active':'')+'" onclick="chooseRole(\\''+r.id+'\\')" '+(raid?'disabled':'')+'><b>'+r.icon+' '+esc(r.name)+'</b>'+(active?' ✅':'')+'<br><small>'+esc(r.desc)+'<br>专属技能【'+esc(r.skill.name)+'】'+esc(r.skill.desc)+'</small></button>'}).join('')+'</div>';
  var slotNames={weapon:'⚔️武器',helmet:'⛑️头盔',chest:'🧥上衣',legs:'👖裤子',boots:'🥾鞋子',gloves:'🧤护手',necklace:'📿项链',ring:'💍戒指',belt:'🎗️腰带',backpack:'🎒背包'};
  $('equipment').innerHTML=Object.keys(slotNames).map(function(k){var it=me.equipment[k];
   return '<div class="slot"><div class="slotname">'+slotNames[k]+'</div>'+(it?
@@ -1638,8 +1638,8 @@ function render(){
    '<button class="danger" onclick="combat(\\'attack\\')">⚔️ 普攻</button>'+
    me.activeSkills.map(function(s){var cd=raid.cooldowns[s.id]||0;
     return '<button onclick="combat(\\'skill\\',\\''+s.id+'\\')" '+(raid.energy<s.cost||cd>0?'disabled':'')+' title="'+esc(s.desc)+'">🔥'+s.name+'（'+s.cost+'能量'+(cd?'·冷却'+cd:'')+'）</button>'}).join('')+
-   (me.role?'<button class="gold" onclick="combat(\'role\')" '+(raid.energy<me.role.skill.cost||(raid.cooldowns[me.role.skill.id]||0)>0?'disabled':'')+' title="'+esc(me.role.skill.desc)+'">'+me.role.icon+'定位技能·'+esc(me.role.skill.name)+'（'+me.role.skill.cost+'能量'+((raid.cooldowns[me.role.skill.id]||0)?'·冷却'+raid.cooldowns[me.role.skill.id]:'')+'）</button>':'')+
-   '<button onclick="combat(\'defend\')">🛡️ 防御（减伤+回能量）</button>'+
+   (me.role?'<button class="gold" onclick="combat(\\'role\\')" '+(raid.energy<me.role.skill.cost||(raid.cooldowns[me.role.skill.id]||0)>0?'disabled':'')+' title="'+esc(me.role.skill.desc)+'">'+me.role.icon+'定位技能·'+esc(me.role.skill.name)+'（'+me.role.skill.cost+'能量'+((raid.cooldowns[me.role.skill.id]||0)?'·冷却'+raid.cooldowns[me.role.skill.id]:'')+'）</button>':'')+
+   '<button onclick="combat(\\'defend\\')">🛡️ 防御（减伤+回能量）</button>'+
    '<button onclick="act(\\'flee\\')">🏃 逃跑（耗体力）</button>'
    :'<span class="muted">'+(evacuating?'撤离读条中，坚守住！':'没有敌人，深入搜刮或见好就收撤离。')+'</span>';
  }else{
@@ -1660,7 +1660,7 @@ function render(){
   $('dialogueTitle').textContent='🆘 救人剧情 · '+raid.dialogue.npc+'（'+raid.dialogue.job+'）';
   $('dialogueText').textContent=raid.dialogue.text;
   $('dialogueChoices').innerHTML=raid.dialogue.choices.map(function(c){
-   return '<button onclick="chooseDialogue(\''+c.id+'\')">'+esc(c.text)+'</button>'}).join('');
+   return '<button onclick="chooseDialogue(\\''+c.id+'\\')">'+esc(c.text)+'</button>'}).join('');
   $('dialogueModal').style.display='flex';
  }else $('dialogueModal').style.display='none';
  if(hasEvent){$('eventTitle').textContent=raid.event.title;$('eventText').textContent=raid.event.text;
